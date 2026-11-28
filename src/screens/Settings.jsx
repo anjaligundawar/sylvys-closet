@@ -1,0 +1,117 @@
+import { useEffect, useState } from 'react'
+import { useStore } from '../store.jsx'
+import { Sheet, ConfirmButton } from '../ui.jsx'
+import { getGeminiKey, setGeminiKey, testGeminiKey, bgRemovalAvailable } from '../smart.js'
+import { getCloudConfig, setCloudConfig, currentUser, signIn, signUp, signOut, backup, restore } from '../cloud.js'
+
+const when = (iso) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : 'never')
+
+export default function SettingsSheet({ open, onClose }) {
+  const { items, outfits, cal, clearSamples, replaceAll } = useStore()
+  const [key, setKey] = useState('')
+  const [keyMsg, setKeyMsg] = useState('')
+  const [cfg, setCfg] = useState(getCloudConfig())
+  const [user, setUser] = useState(null)
+  const [email, setEmail] = useState('')
+  const [pw, setPw] = useState('')
+  const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    if (!open) return
+    setKey(''); setKeyMsg(''); setMsg(''); setCfg(getCloudConfig())
+    currentUser().then(setUser).catch(() => setUser(null))
+  }, [open])
+
+  const hasKey = !!getGeminiKey()
+  const samples = items.some((i) => i.sample) || outfits.some((o) => o.sample)
+  const act = async (fn) => { setBusy(true); setMsg(''); try { await fn() } catch (e) { setMsg(e.message || String(e)) } finally { setBusy(false) } }
+
+  async function saveKey() {
+    setGeminiKey(key); setKey('')
+    try { await testGeminiKey(); setKeyMsg('Key works. New photos will be tagged automatically.') } catch (e) { setKeyMsg('Saved, but Gemini said: ' + e.message) }
+  }
+
+  return (
+    <Sheet open={open} onClose={onClose} title="Settings" tall>
+      <div className="sheet-stack">
+        <div className="stat-row"><span className="stat"><b>{items.length}</b> pieces</span><span className="stat"><b>{outfits.length}</b> outfits</span></div>
+
+        <section className="set-card">
+          <h3 className="mini-head">Auto-tagging</h3>
+          <p className="sheet-note">
+            {hasKey ? 'Gemini key saved on this phone. ' : 'Paste your Gemini API key from aistudio.google.com/apikey. '}
+            It stays on this phone and is only sent to Google.
+          </p>
+          <label className="field"><span>{hasKey ? 'Replace key' : 'Gemini API key'}</span>
+            <input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder="AIza…" />
+          </label>
+          <div className="sheet-actions">
+            {hasKey && <button className="btn danger" onClick={() => { setGeminiKey(''); setKeyMsg('Key removed.') }}>Remove</button>}
+            <button className="btn primary" disabled={!key.trim()} onClick={saveKey}>Save Key</button>
+          </div>
+          {keyMsg && <p className="sheet-note strong">{keyMsg}</p>}
+          <p className="sheet-note">Background removal {bgRemovalAvailable() ? 'runs on your phone. The first photo downloads the cutout tool (about 40 MB) once.' : 'works in the installed app, not in this preview.'}</p>
+        </section>
+
+        <section className="set-card">
+          <h3 className="mini-head">Cloud backup</h3>
+          {!cfg.url || !cfg.anon ? (
+            <>
+              <p className="sheet-note">Connect your free Supabase project. Use the Project URL and the anon public key from Project Settings → API.</p>
+              <label className="field"><span>Project URL</span>
+                <input value={cfg.url} onChange={(e) => setCfg({ ...cfg, url: e.target.value })} placeholder="https://xxxx.supabase.co" autoCapitalize="off" />
+              </label>
+              <label className="field"><span>Anon public key</span>
+                <input value={cfg.anon} onChange={(e) => setCfg({ ...cfg, anon: e.target.value })} placeholder="eyJ…" autoCapitalize="off" />
+              </label>
+              <button className="btn primary" disabled={!cfg.url.startsWith('https://') || cfg.anon.length < 20}
+                onClick={() => { setCloudConfig(cfg); setCfg(getCloudConfig()) }}>Connect</button>
+            </>
+          ) : !user ? (
+            <>
+              <p className="sheet-note">Sign in so your backup is private to you. First time? Tap Create account, then come back and sign in.</p>
+              <label className="field"><span>Email</span>
+                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoCapitalize="off" autoComplete="email" />
+              </label>
+              <label className="field"><span>Password</span>
+                <input type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" />
+              </label>
+              <div className="sheet-actions">
+                <button className="btn" disabled={busy || !email || pw.length < 6} onClick={() => act(async () => {
+                  const u = await signUp(email, pw)
+                  if (u) setUser(u); else setMsg('Account made. If Supabase emailed you a confirm link, tap it, then sign in here.')
+                })}>Create account</button>
+                <button className="btn primary" disabled={busy || !email || !pw} onClick={() => act(async () => setUser(await signIn(email, pw)))}>Sign in</button>
+              </div>
+              <button className="link-btn light" onClick={() => { setCloudConfig({ url: '', anon: '' }); setCfg(getCloudConfig()) }}>Change Supabase project</button>
+            </>
+          ) : (
+            <>
+              <p className="sheet-note">Signed in as <b>{user.email}</b>. Last backup: <b>{when(getCloudConfig().last)}</b>.</p>
+              <label className="check-row">
+                <input type="checkbox" checked={cfg.auto} onChange={(e) => { setCloudConfig({ auto: e.target.checked }); setCfg(getCloudConfig()) }} />
+                Back up automatically after changes
+              </label>
+              <div className="sheet-actions">
+                <button className="btn primary" disabled={busy} onClick={() => act(async () => { await backup({ items, outfits, calendar: cal }); setMsg('Backed up.'); setCfg(getCloudConfig()) })}>Back up now</button>
+                <ConfirmButton confirmText="Tap again: replaces this phone's closet" onConfirm={() => act(async () => {
+                  const snap = await restore(); await replaceAll(snap)
+                  setMsg(`Restored ${snap.items?.length || 0} pieces and ${snap.outfits?.length || 0} outfits.`)
+                })}>Restore</ConfirmButton>
+              </div>
+              <button className="link-btn light" onClick={() => act(async () => { await signOut(); setUser(null) })}>Sign out</button>
+            </>
+          )}
+          {msg && <p className="sheet-note strong">{msg}</p>}
+        </section>
+
+        {samples && (
+          <ConfirmButton confirmText="Tap again to clear samples" onConfirm={() => { clearSamples(); onClose() }}>
+            Clear sample pieces and outfits
+          </ConfirmButton>
+        )}
+      </div>
+    </Sheet>
+  )
+}

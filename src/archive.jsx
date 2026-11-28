@@ -111,7 +111,7 @@ export function OutfitSlot({ outfit, onOpen, onFav, onSchedule, badge }) {
 
 export function ItemSlot({ item, onOpen, onFav, picked, badge }) {
   return (
-    <PhotoSlot label={item.name} fav={item.fav} onFav={onFav} onOpen={onOpen} picked={picked} badge={badge}>
+    <PhotoSlot label={item.name || item.sub} fav={item.fav} onFav={onFav} onOpen={onOpen} picked={picked} badge={item.needsReview ? 'check tags' : badge}>
       <img className={'slot-photo' + (item.img.startsWith('data:image/svg') ? ' art' : '')} src={item.img} alt="" loading="lazy" />
     </PhotoSlot>
   )

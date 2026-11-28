@@ -111,9 +111,20 @@ export function StoreProvider({ children }) {
     return { outfitWorn, itemWorn, upcoming }
   }, [cal, outfits])
 
+  // Replace everything with a cloud backup.
+  const replaceAll = useCallback(async (snap) => {
+    for (const it of items) await db.del('items', it.id)
+    for (const o of outfits) await db.del('outfits', o.id)
+    for (const it of snap.items || []) await db.put('items', it.id, it)
+    for (const o of snap.outfits || []) await db.put('outfits', o.id, o)
+    await db.setKV('calendar', snap.calendar || {})
+    await db.setKV('seeded', true)
+    setItems(snap.items || []); setOutfits(snap.outfits || []); setCal(snap.calendar || {})
+  }, [items, outfits])
+
   const value = {
     ready, items, outfits, cal, stats,
-    saveItem, deleteItem, saveOutfit, deleteOutfit, setDay, clearSamples,
+    saveItem, deleteItem, saveOutfit, deleteOutfit, setDay, clearSamples, replaceAll,
     itemById: (id) => items.find((i) => i.id === id),
   }
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { CATEGORIES, COLORS, PATTERNS, SEASONS, catById, prettyDate } from '../data.js'
 import { fileToImage } from '../db.js'
+import { removeBg, tagPhoto, photoForTagging, getGeminiKey, bgRemovalAvailable } from '../smart.js'
 import { useStore } from '../store.jsx'
 import { Sheet, ConfirmButton } from '../ui.jsx'
 import { Crops, CatIcon } from '../archive.jsx'
+import { useBatch } from '../batch.jsx'
 
 const BLANK = { name: '', cat: 'tops', sub: 'tanks', color: 'black', pattern: 'solid', season: 'all year', img: '', fav: false }
 
@@ -12,7 +14,11 @@ export default function ItemSheet({ open, item, defaultCat, onClose }) {
   const { saveItem, deleteItem, stats, outfits } = useStore()
   const [f, setF] = useState(BLANK)
   const [busy, setBusy] = useState(false)
+  const [status, setStatus] = useState({}) // { bg, tag }: 'working' | 'done' | error text
+  const [orig, setOrig] = useState('') // original photo, to switch back from the cutout
   const fileRef = useRef(null)
+  const manyRef = useRef(null)
+  const { addMany } = useBatch()
 
   useEffect(() => {
     if (!open) return
@@ -21,6 +27,7 @@ export default function ItemSheet({ open, item, defaultCat, onClose }) {
       const c = catById(defaultCat) || CATEGORIES[0]
       setF({ ...BLANK, cat: c.id, sub: c.subs[0] })
     }
+    setStatus({}); setOrig('')
   }, [open, item, defaultCat])
 
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }))
@@ -29,11 +36,29 @@ export default function ItemSheet({ open, item, defaultCat, onClose }) {
   async function pick(e) {
     const file = e.target.files?.[0]
     if (!file) return
+    e.target.value = ''
     setBusy(true)
-    try { set('img', await fileToImage(file)) } finally { setBusy(false); e.target.value = '' }
+    let original
+    try { original = await fileToImage(file); set('img', original); setOrig(original) } finally { setBusy(false) }
+    const jobs = []
+    if (bgRemovalAvailable()) {
+      setStatus((x) => ({ ...x, bg: 'working' }))
+      jobs.push(removeBg(file, (p) => setStatus((x) => ({ ...x, bg: p < 1 ? `Downloading cutout tool ${Math.round(p * 100)}%` : 'working' })))
+        .then((cut) => { setF((x) => (x.img === original ? { ...x, img: cut } : x)); setStatus((x) => ({ ...x, bg: 'done' })) })
+        .catch((err) => setStatus((x) => ({ ...x, bg: /fetch|network/i.test(err.message || '') ? 'Cutout needs internet the first time' : (err.message || 'Background removal failed') }))))
+    }
+    if (getGeminiKey()) {
+      setStatus((x) => ({ ...x, tag: 'working' }))
+      jobs.push(photoForTagging(file).then(tagPhoto)
+        .then((t) => { setF((x) => ({ ...x, ...t, name: x.name || t.name })); setStatus((x) => ({ ...x, tag: 'done' })) })
+        .catch((err) => setStatus((x) => ({ ...x, tag: /fetch|network/i.test(err.message || '') ? 'Gemini needs internet' : (err.message || 'Tagging failed') }))))
+    }
+    await Promise.all(jobs)
   }
+  const label = (v, working, done) => (v === 'working' ? working : v === 'done' ? done : v)
   function save() {
-    saveItem({ ...f, name: f.name.trim() || `${f.color} ${f.sub}`, sample: f.sample && f.img === item?.img })
+    const { _cut, ...rest } = f // eslint-disable-line no-unused-vars
+    saveItem({ ...rest, needsReview: false, name: f.name.trim() || `${f.color} ${f.sub}`, sample: f.sample && f.img === item?.img })
     onClose()
   }
 
@@ -51,7 +76,28 @@ export default function ItemSheet({ open, item, defaultCat, onClose }) {
           )}
         </button>
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={pick} />
-        <p className="sheet-note">Tip: shoot the piece flat on a plain background. Auto background removal and AI tagging come next.</p>
+        {!item && (
+          <>
+            <button className="link-btn light" onClick={() => manyRef.current?.click()}>Or add many photos at once</button>
+            <input ref={manyRef} type="file" accept="image/*" multiple hidden
+              onChange={(e) => { addMany(e.target.files); e.target.value = ''; onClose() }} />
+          </>
+        )}
+        {(status.bg || status.tag) ? (
+          <div className="status-row">
+            {status.bg && <span className={'status ' + (status.bg === 'done' ? 'ok' : status.bg === 'working' || status.bg.startsWith('Downloading') ? 'busy' : 'err')}>
+              {label(status.bg, 'Removing background…', 'Background removed')}</span>}
+            {status.tag && <span className={'status ' + (status.tag === 'done' ? 'ok' : status.tag === 'working' ? 'busy' : 'err')}>
+              {label(status.tag, 'Gemini is tagging…', 'Tagged by Gemini')}</span>}
+            {status.bg === 'done' && orig && (
+              <button className="link-btn light" onClick={() => setF((x) => ({ ...x, img: x.img === orig ? (x._cut || x.img) : orig, _cut: x.img === orig ? x._cut : x.img }))}>
+                {f.img === orig ? 'Use cutout' : 'Use original photo'}
+              </button>
+            )}
+          </div>
+        ) : (
+          <p className="sheet-note">Tip: one piece per photo on a plain background. The app cuts out the background{getGeminiKey() ? ' and Gemini fills in the details' : ''}{getGeminiKey() ? '' : '. Add your Gemini key in Settings to auto-fill the details'}.</p>
+        )}
 
         {item && (
           <div className="stat-row">
@@ -107,7 +153,7 @@ export default function ItemSheet({ open, item, defaultCat, onClose }) {
 
         <div className="sheet-actions">
           {item && <ConfirmButton onConfirm={() => { deleteItem(item.id); onClose() }}>Delete</ConfirmButton>}
-          <button className="btn primary" disabled={!f.img} onClick={save}>Save Piece</button>
+          <button className="btn primary" disabled={!f.img || busy} onClick={save}>Save Piece</button>
         </div>
       </div>
     </Sheet>

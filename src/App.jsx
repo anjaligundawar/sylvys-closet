@@ -8,6 +8,9 @@ import OutfitSheet from './screens/OutfitSheet.jsx'
 import { Outfits, Favorites } from './screens/Lists.jsx'
 import Home from './screens/Home.jsx'
 import { PaperGrain, BottomNav, Wordmark } from './archive.jsx'
+import { BatchProvider, BatchPill } from './batch.jsx'
+import SettingsSheet from './screens/Settings.jsx'
+import CloudAuto from './CloudAuto.jsx'
 import './archive.css'
 
 const ROUTES = ['home', 'closet', 'fits', 'faves', 'calendar', 'make']
@@ -36,7 +39,7 @@ function Splash({ onGo }) {
 }
 
 function Shell() {
-  const { ready, items, outfits, clearSamples } = useStore()
+  const { ready, outfits } = useStore()
   const [route, setRoute] = useState(readHash)
   const [splash, setSplash] = useState(() => !sessionStorageGet('seen-splash'))
   const [closetAdd, setClosetAdd] = useState(false)
@@ -44,7 +47,6 @@ function Shell() {
   const [editId, setEditId] = useState(null)
   const [fit, setFit] = useState(null) // { id, schedule }
   const [settings, setSettings] = useState(false)
-  const [copied, setCopied] = useState('')
 
   useEffect(() => {
     const f = () => { setFit(null); setRoute(readHash()) }
@@ -62,18 +64,7 @@ function Shell() {
 
 
   const clearAdd = () => setClosetAdd(false)
-  const samples = items.some((i) => i.sample) || outfits.some((o) => o.sample)
   const openFit = fit && outfits.find((o) => o.id === fit.id)
-
-  async function copyBackup() {
-    try {
-      await navigator.clipboard.writeText(JSON.stringify({ items, outfits }))
-      setCopied('Backup copied')
-    } catch {
-      setCopied('Copy was blocked here')
-    }
-  }
-
   return (
     <div id="phone-frame">
     <div id="app-shell">
@@ -86,6 +77,8 @@ function Shell() {
       {route === 'faves' && <Favorites go={go} />}
       {route === 'calendar' && <Calendar go={go} />}
 
+      <BatchPill />
+      <CloudAuto />
       {route !== 'make' && <BottomNav route={route === 'closet' ? 'home' : route} onNav={(id) => nav(id)} />}
 
       {openFit && (
@@ -93,19 +86,7 @@ function Shell() {
           onEdit={() => { setFit(null); go.make(openFit.id) }} />
       )}
 
-      <Sheet open={settings} onClose={() => { setSettings(false); setCopied('') }} title="Settings">
-        <div className="sheet-stack">
-          <p className="sheet-note">Your closet is saved on this phone. Add the app to your Home Screen so iOS keeps it safe. Cloud backup comes in the next update.</p>
-          <div className="stat-row"><span className="stat"><b>{items.length}</b> pieces</span><span className="stat"><b>{outfits.length}</b> outfits</span></div>
-          {samples && (
-            <ConfirmButton confirmText="Tap again to clear samples" onConfirm={() => { clearSamples(); setSettings(false) }}>
-              Clear sample pieces and outfits
-            </ConfirmButton>
-          )}
-          <button className="btn" onClick={copyBackup}>Copy backup (text)</button>
-          {copied && <p className="sheet-note">{copied}</p>}
-        </div>
-      </Sheet>
+      <SettingsSheet open={settings} onClose={() => setSettings(false)} />
       </>)}
     </div>
     </div>
@@ -116,5 +97,5 @@ function sessionStorageGet(k) { try { return sessionStorage.getItem(k) } catch {
 function sessionStorageSet(k, v) { try { sessionStorage.setItem(k, v) } catch { /* ignore */ } }
 
 export default function App() {
-  return <StoreProvider><Shell /></StoreProvider>
+  return <StoreProvider><BatchProvider><Shell /></BatchProvider></StoreProvider>
 }
