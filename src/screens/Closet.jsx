@@ -50,7 +50,7 @@ export default function Closet({ cat, setCat, onBack, startAdding, onAdded }) {
 
   return (
     <div className="page">
-      <TopHeader sub={c ? `THE CLOSET // ${c.name.toUpperCase()}` : 'THE CLOSET // ALL PIECES'}
+      <TopHeader kicker="" sub={c ? `THE CLOSET // ${c.name.toUpperCase()}` : 'THE CLOSET // ALL PIECES'}
         right={<span className="head-back"><BackPill onClick={onBack} label="Home" /></span>} />
       <CategoryStrip value={cat} onPick={(id) => { setCat(id); setSub('all') }} onAdd={() => setEdit('new')} />
       {c && c.subs.length > 1 && (

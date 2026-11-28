@@ -53,6 +53,8 @@ body {
 /* ---------- header ---------- */
 .top-header { position: relative; z-index: 10; padding: 40px 14px 4px; display: flex; flex-direction: column; align-items: center; flex-shrink: 0; }
 @media (max-width: 500px) { .top-header { padding-top: max(40px, calc(env(safe-area-inset-top) + 14px)); } }
+.top-header:has(.head-back) { padding-top: 62px; }
+@media (max-width: 500px) { .top-header:has(.head-back) { padding-top: max(62px, calc(env(safe-area-inset-top) + 38px)); } }
 .editorial-kicker {
   font-family: 'Instrument Serif', serif; font-size: 10.5px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase;
   color: var(--glacier-light); text-shadow: 0 1px 0 rgba(35, 34, 37, 0.65); margin-bottom: -4px;
@@ -222,7 +224,7 @@ body {
 /* ---------- closet ---------- */
 .sub-strip { display: flex; gap: 7px; overflow-x: auto; scrollbar-width: none; padding: 2px 16px 10px; flex-shrink: 0; }
 .sub-strip::-webkit-scrollbar { display: none; }
-.sub-strip .pill { text-transform: capitalize; font: 600 11.5px 'Space Grotesk', sans-serif; letter-spacing: 0; height: 28px; }
+.sub-strip .pill { flex: none; text-transform: capitalize; font: 600 11.5px 'Space Grotesk', sans-serif; letter-spacing: 0; height: 28px; }
 .grid-scroll.with-sort { padding-bottom: 150px; }
 .sort-bar {
   position: absolute; left: 0; right: 0; bottom: 84px; z-index: 20; display: flex; align-items: center; gap: 7px; padding: 10px 14px 12px;
@@ -231,7 +233,9 @@ body {
 .sort-bar::-webkit-scrollbar { display: none; }
 @media (max-width: 500px) { .sort-bar { bottom: calc(84px + env(safe-area-inset-bottom)); } }
 .sort-label { flex: none; font: 700 10.5px 'Instrument Serif', serif; letter-spacing: .16em; text-transform: uppercase; color: var(--glacier-light); text-shadow: 0 1px 0 rgba(35,34,37,.65); }
-.sort-bar .pill { flex: none; }
+.sort-bar .pill { flex: none; height: 28px; padding: 0 9px; font-size: 9px; letter-spacing: .04em; }
+.sort-bar { -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); padding-right: 28px; }
+.sort-bar::after { content: ''; flex: none; width: 6px; }
 
 /* ---------- outfit builder ---------- */
 .builder { padding-bottom: 14px; }

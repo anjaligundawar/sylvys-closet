@@ -40,7 +40,7 @@ export function Wordmark({ big }) {
 export function TopHeader({ kicker = 'FW 2026 ARCHIVE LOOKBOOK', sub = 'STYLING ARCHIVE // VOL. 02', right }) {
   return (
     <header className="top-header">
-      <div className="editorial-kicker">{kicker}</div>
+      {kicker && <div className="editorial-kicker">{kicker}</div>}
       <Wordmark />
       <div className="editorial-sub">{sub}</div>
       {right}
