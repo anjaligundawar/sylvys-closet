@@ -34,7 +34,7 @@ export function Logo({ big }) {
   )
 }
 
-export function Sheet({ open, onClose, title, jp, children, tall }) {
+export function Sheet({ open, onClose, title, children, tall }) {
   useEffect(() => {
     if (!open) return
     const k = (e) => e.key === 'Escape' && onClose()
@@ -46,8 +46,8 @@ export function Sheet({ open, onClose, title, jp, children, tall }) {
     <div className="sheet-wrap" onClick={onClose}>
       <div className={'sheet' + (tall ? ' tall' : '')} role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <div className="sheet-head">
-          <h2 className="sticker-title">{title}{jp && <small>{jp}</small>}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="x" /></button>
+          <h2 className="sheet-title">{title}</h2>
+          <button className="close-pill" onClick={onClose} aria-label="Close"><Icon name="x" size={16} /></button>
         </div>
         <div className="sheet-body">{children}</div>
       </div>

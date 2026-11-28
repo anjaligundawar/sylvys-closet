@@ -79,33 +79,39 @@ export function Heart({ on, onClick }) {
   )
 }
 
-function Crops() {
+export function Crops() {
   return <><i className="crop-mark crop-tl" /><i className="crop-mark crop-tr" /><i className="crop-mark crop-bl" /><i className="crop-mark crop-br" /></>
 }
 
 // Translucent oatmeal photo slot. Shows an outfit collage, or a garment photo.
-export function PhotoSlot({ label, children, fav, onFav, onOpen }) {
+export function PhotoSlot({ label, children, fav, onFav, onOpen, onSchedule, picked, badge }) {
   return (
-    <div className="outfit-slot" role="button" tabIndex={0} onClick={onOpen} onKeyDown={(e) => e.key === 'Enter' && onOpen()}>
+    <div className={'outfit-slot' + (picked ? ' picked' : '')} role="button" tabIndex={0} onClick={onOpen} onKeyDown={(e) => e.key === 'Enter' && onOpen()}>
       <Crops />
       <div className="slot-media">{children}</div>
       {onFav && <Heart on={fav} onClick={onFav} />}
+      {onSchedule && (
+        <button className="sched-btn" aria-label="Schedule outfit" onClick={(e) => { e.stopPropagation(); onSchedule() }}>
+          <NavIcon name="plan" />
+        </button>
+      )}
+      {badge && <span className="slot-badge">{badge}</span>}
       <div className="slot-footer"><span className="slot-label">{label}</span></div>
     </div>
   )
 }
 
-export function OutfitSlot({ outfit, onOpen, onFav }) {
+export function OutfitSlot({ outfit, onOpen, onFav, onSchedule, badge }) {
   return (
-    <PhotoSlot label={outfit.name} fav={outfit.fav} onFav={onFav} onOpen={onOpen}>
+    <PhotoSlot label={outfit.name} fav={outfit.fav} onFav={onFav} onOpen={onOpen} onSchedule={onSchedule} badge={badge}>
       <Collage slots={outfit.slots} small />
     </PhotoSlot>
   )
 }
 
-export function ItemSlot({ item, onOpen, onFav }) {
+export function ItemSlot({ item, onOpen, onFav, picked, badge }) {
   return (
-    <PhotoSlot label={item.name} fav={item.fav} onFav={onFav} onOpen={onOpen}>
+    <PhotoSlot label={item.name} fav={item.fav} onFav={onFav} onOpen={onOpen} picked={picked} badge={badge}>
       <img className={'slot-photo' + (item.img.startsWith('data:image/svg') ? ' art' : '')} src={item.img} alt="" loading="lazy" />
     </PhotoSlot>
   )
@@ -140,4 +146,33 @@ export function SearchBox({ value, onChange, placeholder }) {
       </label>
     </div>
   )
+}
+
+export function BackPill({ onClick, label = 'Back' }) {
+  return (
+    <button className="back-pill" onClick={onClick}>
+      <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M15 5 L8 12 L15 19" fill="none" stroke={INK} strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+      {label}
+    </button>
+  )
+}
+
+// Header for secondary pages: kicker, big serif title, optional back pill and right-side action.
+export function PageTitle({ kicker, title, onBack, right }) {
+  return (
+    <header className="page-head">
+      <div className="page-head-row">
+        <span className="head-side">{onBack && <BackPill onClick={onBack} />}</span>
+        <div className="page-head-mid">
+          {kicker && <div className="editorial-kicker">{kicker}</div>}
+          <h1 className="page-title">{title}</h1>
+        </div>
+        <span className="head-side right">{right}</span>
+      </div>
+    </header>
+  )
+}
+
+export function Pill({ children, onClick, active, className = '' }) {
+  return <button className={'pill ' + className + (active ? ' active' : '')} onClick={onClick}>{children}</button>
 }

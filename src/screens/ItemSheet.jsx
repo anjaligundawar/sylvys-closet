@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { CATEGORIES, COLORS, PATTERNS, SEASONS, catById, prettyDate } from '../data.js'
 import { fileToImage } from '../db.js'
 import { useStore } from '../store.jsx'
-import { Sheet, Icon, ConfirmButton } from '../ui.jsx'
+import { Sheet, ConfirmButton } from '../ui.jsx'
+import { Crops, CatIcon } from '../archive.jsx'
 
 const BLANK = { name: '', cat: 'tops', sub: 'tanks', color: 'black', pattern: 'solid', season: 'all year', img: '', fav: false }
 
-// Add a new piece (item = null + open) or edit an existing one.
+// Add a new piece (item = null) or edit an existing one.
 export default function ItemSheet({ open, item, defaultCat, onClose }) {
   const { saveItem, deleteItem, stats, outfits } = useStore()
   const [f, setF] = useState(BLANK)
@@ -29,14 +30,8 @@ export default function ItemSheet({ open, item, defaultCat, onClose }) {
     const file = e.target.files?.[0]
     if (!file) return
     setBusy(true)
-    try {
-      set('img', await fileToImage(file))
-    } finally {
-      setBusy(false)
-      e.target.value = ''
-    }
+    try { set('img', await fileToImage(file)) } finally { setBusy(false); e.target.value = '' }
   }
-
   function save() {
     saveItem({ ...f, name: f.name.trim() || `${f.color} ${f.sub}`, sample: f.sample && f.img === item?.img })
     onClose()
@@ -44,17 +39,19 @@ export default function ItemSheet({ open, item, defaultCat, onClose }) {
 
   const s = item && stats.itemWorn[item.id]
   const inFits = item ? outfits.filter((o) => Object.values(o.slots).includes(item.id)).length : 0
+  const isArt = f.img.startsWith('data:image/svg')
 
   return (
-    <Sheet open={open} onClose={onClose} title={item ? 'Edit piece' : 'Add piece'} jp={item ? 'へんしゅう' : 'ついか'} tall>
-      <div className="item-form">
+    <Sheet open={open} onClose={onClose} title={item ? 'Edit Piece' : 'Add Item'} tall>
+      <div className="sheet-stack">
         <button className="photo-drop" onClick={() => fileRef.current?.click()} aria-label="Choose photo">
-          {f.img ? <img src={f.img} alt="" /> : (
-            <span className="photo-hint"><Icon name="camera" size={34} />{busy ? 'Loading…' : 'Take or choose a photo'}</span>
+          <Crops />
+          {f.img ? <img className={isArt ? 'art' : ''} src={f.img} alt="" /> : (
+            <span className="photo-hint"><CatIcon name="add" />{busy ? 'Loading…' : 'Take or choose a photo'}</span>
           )}
         </button>
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={pick} />
-        <p className="hint">Tip: photograph the piece flat on a plain background. Auto background removal and AI tagging arrive in the next update.</p>
+        <p className="sheet-note">Tip: shoot the piece flat on a plain background. Auto background removal and AI tagging come next.</p>
 
         {item && (
           <div className="stat-row">
@@ -69,24 +66,24 @@ export default function ItemSheet({ open, item, defaultCat, onClose }) {
         </label>
 
         <div className="field"><span>Category</span>
-          <div className="chips">
+          <div className="pill-wrap">
             {CATEGORIES.map((c) => (
-              <button key={c.id} className={'chip' + (f.cat === c.id ? ' on' : '')}
+              <button key={c.id} className={'pill' + (f.cat === c.id ? ' active' : '')}
                 onClick={() => setF((x) => ({ ...x, cat: c.id, sub: c.subs[0] }))}>{c.name}</button>
             ))}
           </div>
         </div>
         {cat.subs.length > 1 && (
           <div className="field"><span>Type</span>
-            <div className="chips">
-              {cat.subs.map((s) => (
-                <button key={s} className={'chip' + (f.sub === s ? ' on' : '')} onClick={() => set('sub', s)}>{s}</button>
+            <div className="pill-wrap">
+              {cat.subs.map((x) => (
+                <button key={x} className={'pill' + (f.sub === x ? ' active' : '')} onClick={() => set('sub', x)}>{x}</button>
               ))}
             </div>
           </div>
         )}
 
-        <div className="field"><span>Colour · {f.color}</span>
+        <div className="field"><span>Color · {f.color}</span>
           <div className="swatches">
             {COLORS.map((c) => (
               <button key={c.name} className={'swatch' + (f.color === c.name ? ' on' : '')} style={{ background: c.hex }}
@@ -109,8 +106,8 @@ export default function ItemSheet({ open, item, defaultCat, onClose }) {
         </div>
 
         <div className="sheet-actions">
-          {item && <ConfirmButton onConfirm={() => { deleteItem(item.id); onClose() }}><Icon name="trash" size={18} /> Delete</ConfirmButton>}
-          <button className="btn primary" disabled={!f.img} onClick={save}><Icon name="check" size={18} /> Save piece</button>
+          {item && <ConfirmButton onConfirm={() => { deleteItem(item.id); onClose() }}>Delete</ConfirmButton>}
+          <button className="btn primary" disabled={!f.img} onClick={save}>Save Piece</button>
         </div>
       </div>
     </Sheet>

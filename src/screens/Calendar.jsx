@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
-import { dateKey, todayKey, prettyDate } from '../data.js'
+import { CAL_COLS, dateKey, todayKey, prettyDate } from '../data.js'
 import { useStore } from '../store.jsx'
-import { Icon, Collage, Sheet, OutfitCard, Empty } from '../ui.jsx'
+import { Collage, Sheet } from '../ui.jsx'
+import { PageTitle, OutfitSlot } from '../archive.jsx'
 
-const JP_MONTH = (m) => `${m + 1}月`
-
+// Outfit planner: one outfit per day, CAL_COLS days per row.
 export default function Calendar({ go }) {
   const { cal, outfits, setDay } = useStore()
   const now = new Date()
   const [ym, setYm] = useState([now.getFullYear(), now.getMonth()])
-  const [day, setDayOpen] = useState(null) // date key
+  const [day, setOpenDay] = useState(null)
   const [swap, setSwap] = useState(false)
   const todayRef = useRef(null)
   const today = todayKey()
@@ -17,62 +17,67 @@ export default function Calendar({ go }) {
   const [y, m] = ym
   const days = new Date(y, m + 1, 0).getDate()
   const keys = Array.from({ length: days }, (_, i) => dateKey(new Date(y, m, i + 1)))
-  const monthName = new Date(y, m, 1).toLocaleDateString(undefined, { month: 'long' })
+  const monthName = new Date(y, m, 1).toLocaleDateString('en', { month: 'long' })
   const shift = (d) => setYm(([yy, mm]) => { const t = new Date(yy, mm + d, 1); return [t.getFullYear(), t.getMonth()] })
+  const lead = CAL_COLS === 7 ? new Date(y, m, 1).getDay() : 0
 
   useEffect(() => { todayRef.current?.scrollIntoView({ block: 'center' }) }, [])
 
   const fitOn = (k) => outfits.find((o) => o.id === cal[k])
-  const openDay = (k) => { setDayOpen(k); setSwap(!fitOn(k)) }
+  const openDay = (k) => { setOpenDay(k); setSwap(!fitOn(k)) }
   const current = day && fitOn(day)
+  const planned = keys.filter((k) => cal[k]).length
 
   return (
-    <div className="screen">
-      <header className="top-bar"><span /><h1 className="screen-title">Outfit schedule<small>スケジュール</small></h1><span /></header>
-      <div className="month-head">
-        <button className="icon-btn" onClick={() => shift(-1)} aria-label="Previous month"><Icon name="back" /></button>
-        <div className="month-name"><span>{monthName}</span><small>{y} · {JP_MONTH(m)}</small></div>
-        <button className="icon-btn flip" onClick={() => shift(1)} aria-label="Next month"><Icon name="back" /></button>
+    <div className="page">
+      <PageTitle kicker="Monthly Planner" title="Outfit Plan" />
+      <div className="month-bar">
+        <button className="month-arrow" onClick={() => shift(-1)} aria-label="Previous month">‹</button>
+        <div className="month-name">
+          <span>{monthName}</span>
+          <small>{y} · {planned} {planned === 1 ? 'look' : 'looks'} planned</small>
+        </div>
+        <button className="month-arrow" onClick={() => shift(1)} aria-label="Next month">›</button>
+      </div>
+      <div className="grid-scroll">
+        <div className="cal-grid" style={{ gridTemplateColumns: `repeat(${CAL_COLS}, minmax(0, 1fr))` }}>
+          {Array.from({ length: lead }, (_, i) => <span key={'b' + i} />)}
+          {keys.map((k, i) => {
+            const o = fitOn(k)
+            const wd = new Date(y, m, i + 1).toLocaleDateString('en', { weekday: 'short' })
+            return (
+              <button key={k} ref={k === today ? todayRef : null}
+                className={'cal-day' + (k === today ? ' today' : '') + (o ? ' has' : '') + (k < today ? ' past' : '')}
+                onClick={() => openDay(k)} aria-label={`${prettyDate(k)}${o ? ', ' + o.name : ', empty'}`}>
+                <span className="cal-num">{i + 1}<small>{wd}</small></span>
+                <span className="cal-thumb">{o ? <Collage slots={o.slots} small /> : <span className="cal-plus">+</span>}</span>
+                {o && k <= today && <span className="worn-stamp">Worn</span>}
+              </button>
+            )
+          })}
+        </div>
       </div>
 
-      <div className="cal-grid">
-        {keys.map((k, i) => {
-          const o = fitOn(k)
-          const wd = new Date(y, m, i + 1).toLocaleDateString(undefined, { weekday: 'short' })
-          return (
-            <button key={k} ref={k === today ? todayRef : null}
-              className={'cal-day' + (k === today ? ' today' : '') + (o ? ' has' : '') + (k < today ? ' past' : '')}
-              onClick={() => openDay(k)} aria-label={`${prettyDate(k)}${o ? ', ' + o.name : ', empty'}`}>
-              <span className="cal-num">{i + 1}<small>{wd}</small></span>
-              {o ? <Collage slots={o.slots} small /> : <span className="cal-plus"><Icon name="plus" size={20} /></span>}
-              {o && k <= today && <span className="worn-stamp">WORN</span>}
-            </button>
-          )
-        })}
-      </div>
-
-      <Sheet open={!!day} onClose={() => setDayOpen(null)} title={day ? prettyDate(day) : ''} jp={day && day <= today ? 'きた日' : 'よてい'} tall>
+      <Sheet open={!!day} onClose={() => setOpenDay(null)} title={day ? prettyDate(day) : ''} tall>
         {current && !swap && (
-          <div className="fit-detail">
-            <div className="stage-frame detail-frame"><Collage slots={current.slots} /></div>
-            <p className="hint center">{current.name}{day <= today ? ' · logged as worn' : ' · planned'}</p>
+          <div className="sheet-stack">
+            <div className="stage detail"><Collage slots={current.slots} /></div>
+            <p className="sheet-note center">{current.name} · {day <= today ? 'logged as worn' : 'planned'}</p>
             <div className="sheet-actions">
-              <button className="btn danger" onClick={() => { setDay(day, null); setDayOpen(null) }}><Icon name="trash" size={18} /> Clear day</button>
-              <button className="btn" onClick={() => setSwap(true)}>Swap fit</button>
-              <button className="btn primary" onClick={() => { const id = current.id; setDayOpen(null); go.openFit(id) }}>Open fit</button>
+              <button className="btn danger" onClick={() => { setDay(day, null); setOpenDay(null) }}>Clear Day</button>
+              <button className="btn" onClick={() => setSwap(true)}>Swap</button>
+              <button className="btn primary" onClick={() => { const id = current.id; setOpenDay(null); go.openFit(id) }}>Open</button>
             </div>
           </div>
         )}
         {swap && (outfits.length ? (
           <>
-            <p className="hint">Pick one outfit for this day.</p>
-            <div className="grid">
-              {outfits.map((o) => (
-                <OutfitCard key={o.id} outfit={o} onOpen={() => { setDay(day, o.id); setDayOpen(null) }} />
-              ))}
+            <p className="sheet-note">Pick one outfit for this day.</p>
+            <div className="outfit-grid">
+              {outfits.map((o) => <OutfitSlot key={o.id} outfit={o} onOpen={() => { setDay(day, o.id); setOpenDay(null) }} />)}
             </div>
           </>
-        ) : <Empty title="No fits yet" jp="コーデなし">Make an outfit first, then come back to schedule it.</Empty>)}
+        ) : <p className="sheet-note">Make an outfit first, then come back to plan it.</p>)}
       </Sheet>
     </div>
   )
