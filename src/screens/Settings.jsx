@@ -109,6 +109,7 @@ export default function SettingsSheet({ open, onClose }) {
           {msg && <p className="sheet-note strong">{msg}</p>}
         </section>
 
+        <p className="sheet-note">App version {(import.meta.env.VITE_BUILD || 'dev').slice(0, 7)}</p>
         {samples && (
           <ConfirmButton confirmText="Tap again to clear samples" onConfirm={() => { clearSamples(); onClose() }}>
             Clear sample pieces and outfits
