@@ -5,7 +5,9 @@ import Closet from './screens/Closet.jsx'
 import Maker from './screens/Maker.jsx'
 import Calendar from './screens/Calendar.jsx'
 import OutfitSheet from './screens/OutfitSheet.jsx'
-import { Home, Outfits, Favorites } from './screens/Lists.jsx'
+import { Outfits, Favorites } from './screens/Lists.jsx'
+import PunkHome from './screens/PunkHome.jsx'
+import './punk.css'
 
 const TABS = [
   ['home', 'Home', 'home'],
@@ -44,6 +46,9 @@ function Shell() {
     window.addEventListener('hashchange', f)
     return () => window.removeEventListener('hashchange', f)
   }, [])
+  // New skater look: only Home uses it until the rest is approved.
+  const punk = route === 'home'
+  useEffect(() => { document.documentElement.classList.toggle('punk-bg', punk && !splash) }, [punk, splash])
   const nav = (r) => { if (location.hash !== '#' + r) location.hash = r; setRoute(r); window.scrollTo(0, 0) }
 
   const go = {
@@ -69,9 +74,9 @@ function Shell() {
   }
 
   return (
-    <div className="app">
+    <div className={'app' + (punk ? ' punk' : '')}>
       <main className="main">
-        {route === 'home' && <Home go={go} />}
+        {route === 'home' && <PunkHome go={go} />}
         {route === 'closet' && <Closet cat={closetCat} setCat={setClosetCat} onBack={() => nav('home')} />}
         {route === 'make' && <Maker editId={editId} onDone={() => nav(editId ? 'fits' : 'home')} />}
         {route === 'fits' && <Outfits go={go} />}
@@ -80,7 +85,7 @@ function Shell() {
       </main>
 
       {route !== 'make' && (
-        <nav className="tabbar" aria-label="Main">
+        <nav className={'tabbar' + (punk ? ' punk-nav' : '')} aria-label="Main">
           {TABS.map(([id, label, icon]) => (
             <button key={id} className={'tab' + (route === id ? ' on' : '')} aria-current={route === id ? 'page' : undefined}
               onClick={() => (id === 'closet' ? go.closet('all') : nav(id))}>
