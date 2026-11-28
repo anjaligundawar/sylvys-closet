@@ -11,6 +11,7 @@ export default function SettingsSheet({ open, onClose }) {
   const [key, setKey] = useState('')
   const [keyMsg, setKeyMsg] = useState('')
   const [cfg, setCfg] = useState(getCloudConfig())
+  const [draft, setDraft] = useState({ url: '', anon: '' }) // typed in, not saved until Connect
   const [user, setUser] = useState(null)
   const [email, setEmail] = useState('')
   const [pw, setPw] = useState('')
@@ -19,7 +20,7 @@ export default function SettingsSheet({ open, onClose }) {
 
   useEffect(() => {
     if (!open) return
-    setKey(''); setKeyMsg(''); setMsg(''); setCfg(getCloudConfig())
+    setKey(''); setKeyMsg(''); setMsg(''); setCfg(getCloudConfig()); setDraft({ url: getCloudConfig().url, anon: getCloudConfig().anon })
     currentUser().then(setUser).catch(() => setUser(null))
   }, [open])
 
@@ -58,20 +59,21 @@ export default function SettingsSheet({ open, onClose }) {
           <h3 className="mini-head">Cloud backup</h3>
           {!cfg.url || !cfg.anon ? (
             <>
-              <p className="sheet-note">Connect your free Supabase project. Use the Project URL and the publishable key (starts with sb_publishable_) from Project Settings → API Keys. Never the secret key.</p>
+              <p className="sheet-note">Step 1: connect your Supabase project. Paste the Project URL and the publishable key (starts with sb_publishable_), then tap Connect.</p>
               <label className="field"><span>Project URL</span>
-                <input value={cfg.url} onChange={(e) => setCfg({ ...cfg, url: e.target.value })} placeholder="https://xxxx.supabase.co" autoCapitalize="off" />
+                <input value={draft.url} onChange={(e) => setDraft({ ...draft, url: e.target.value })} placeholder="https://xxxx.supabase.co" autoCapitalize="off" autoCorrect="off" />
               </label>
               <label className="field"><span>Publishable key</span>
-                <input value={cfg.anon} onChange={(e) => setCfg({ ...cfg, anon: e.target.value })} placeholder="sb_publishable_…" autoCapitalize="off" />
+                <input value={draft.anon} onChange={(e) => setDraft({ ...draft, anon: e.target.value })} placeholder="sb_publishable_..." autoCapitalize="off" autoCorrect="off" />
               </label>
-              {cfg.anon.startsWith('sb_secret_') && <p className="sheet-note warn">That's the secret key. Use the publishable key instead, the secret one must never go in an app.</p>}
-              <button className="btn primary" disabled={!cfg.url.startsWith('https://') || cfg.anon.length < 20 || cfg.anon.startsWith('sb_secret_')}
-                onClick={() => { setCloudConfig(cfg); setCfg(getCloudConfig()) }}>Connect</button>
+              {draft.anon.trim().startsWith('sb_secret_') && <p className="sheet-note warn">That's the secret key. Use the publishable key instead, the secret one must never go in an app.</p>}
+              {draft.url && !draft.url.trim().startsWith('https://') && <p className="sheet-note warn">The URL should start with https://</p>}
+              <button className="btn primary" disabled={!draft.url.trim().startsWith('https://') || draft.anon.trim().length < 20 || draft.anon.trim().startsWith('sb_secret_')}
+                onClick={() => { setCloudConfig(draft); setCfg(getCloudConfig()); setMsg('') }}>Connect</button>
             </>
           ) : !user ? (
             <>
-              <p className="sheet-note">Sign in so your backup is private to you. First time? Tap Create account, then come back and sign in.</p>
+              <p className="sheet-note">Step 2: connected to <b>{cfg.url.replace('https://', '')}</b>. Now make an account so your backup is private to you. First time? Tap Create account. After that, use Sign in.</p>
               <label className="field"><span>Email</span>
                 <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoCapitalize="off" autoComplete="email" />
               </label>
@@ -85,7 +87,7 @@ export default function SettingsSheet({ open, onClose }) {
                 })}>Create account</button>
                 <button className="btn primary" disabled={busy || !email || !pw} onClick={() => act(async () => setUser(await signIn(email, pw)))}>Sign in</button>
               </div>
-              <button className="link-btn light" onClick={() => { setCloudConfig({ url: '', anon: '' }); setCfg(getCloudConfig()) }}>Change Supabase project</button>
+              <button className="link-btn light" onClick={() => { setCloudConfig({ url: '', anon: '' }); setCfg(getCloudConfig()); setMsg('') }}>Change Supabase project</button>
             </>
           ) : (
             <>
