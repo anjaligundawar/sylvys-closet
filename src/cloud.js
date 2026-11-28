@@ -4,9 +4,10 @@ import { createClient } from '@supabase/supabase-js'
 const get = (k) => { try { return localStorage.getItem(k) || '' } catch { return '' } }
 const set = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k) } catch { /* ignore */ } }
 
-// Built-in project (from GitHub repo variables VITE_SUPABASE_URL / VITE_SUPABASE_KEY). Both are public-safe values.
-const BUILT_URL = (import.meta.env.VITE_SUPABASE_URL || '').trim().replace(/\/+$/, '')
-const BUILT_KEY = (import.meta.env.VITE_SUPABASE_KEY || '').trim()
+// Built-in project. Both values are public-safe (the publishable key only allows what the storage rules allow).
+// GitHub repo variables VITE_SUPABASE_URL / VITE_SUPABASE_KEY override these.
+const BUILT_URL = (import.meta.env.VITE_SUPABASE_URL || 'https://kqsenwfurajfmedvgryz.supabase.co').trim().replace(/\/+$/, '')
+const BUILT_KEY = (import.meta.env.VITE_SUPABASE_KEY || 'sb_publishable_nupuWSgAaAZmkNKuasdzbw_WMU_QajB').trim()
 export const hasBuiltInProject = !!(BUILT_URL && BUILT_KEY)
 export const getCloudConfig = () => ({
   url: get('sc-sb-url') || BUILT_URL,
