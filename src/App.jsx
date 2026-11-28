@@ -11,6 +11,7 @@ import { PaperGrain, BottomNav, Wordmark } from './archive.jsx'
 import { BatchProvider, BatchPill } from './batch.jsx'
 import SettingsSheet from './screens/Settings.jsx'
 import CloudAuto from './CloudAuto.jsx'
+import PackAuto from './PackAuto.jsx'
 import './archive.css'
 
 const ROUTES = ['home', 'closet', 'fits', 'faves', 'calendar', 'make']
@@ -79,6 +80,7 @@ function Shell() {
 
       <BatchPill />
       <CloudAuto />
+      <PackAuto />
       {route !== 'make' && <BottomNav route={route === 'closet' ? 'home' : route} onNav={(id) => nav(id)} />}
 
       {openFit && (

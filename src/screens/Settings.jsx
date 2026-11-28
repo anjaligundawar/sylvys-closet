@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { importPack } from '../packs.js'
 import { useStore } from '../store.jsx'
 import { Sheet, ConfirmButton } from '../ui.jsx'
 import { getGeminiKey, setGeminiKey, testGeminiKey, bgRemovalAvailable, getAutoStudio, setAutoStudio } from '../smart.js'
@@ -31,21 +32,12 @@ export default function SettingsSheet({ open, onClose }) {
   const act = async (fn) => { setBusy(true); setMsg(''); try { await fn() } catch (e) { setMsg(e.message || String(e)) } finally { setBusy(false) } }
 
   // Import a pack of ready-made pieces (a .json file with photos and tags).
-  async function importPack(e) {
+  async function onPackFile(e) {
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file) return
     try {
-      const pack = JSON.parse(await file.text())
-      const list = Array.isArray(pack) ? pack : pack.items
-      if (!Array.isArray(list)) throw new Error('That file is not a closet pack.')
-      let n = 0
-      for (const it of list) {
-        if (!it || typeof it.img !== 'string' || !it.img.startsWith('data:image/')) continue
-        saveItem({ name: '', cat: 'tops', sub: 'tanks', color: 'black', pattern: 'solid', season: 'all year', fav: false,
-          ...it, id: it.id ? 'pk-' + String(it.id).replace(/^pk-/, '') : undefined, sample: false, needsReview: false })
-        n++
-      }
+      const n = importPack(JSON.parse(await file.text()), saveItem)
       setPackMsg(n ? `Added ${n} ${n === 1 ? 'piece' : 'pieces'} to your closet.` : 'No pieces found in that file.')
     } catch (err) { setPackMsg(err.message?.startsWith('That') ? err.message : 'Could not read that file.') }
   }
@@ -142,7 +134,7 @@ export default function SettingsSheet({ open, onClose }) {
           <h3 className="mini-head">Import pieces</h3>
           <p className="sheet-note">Add a closet pack (.json) that Claude made for you. Importing the same pack again updates those pieces instead of doubling them.</p>
           <label className="btn">Choose pack file
-            <input type="file" accept=".json,application/json,text/plain" hidden onChange={importPack} />
+            <input type="file" accept=".json,application/json,text/plain" hidden onChange={onPackFile} />
           </label>
           {packMsg && <p className="sheet-note strong">{packMsg}</p>}
         </section>

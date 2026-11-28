@@ -1,6 +1,6 @@
 // Offline cache. App page: network first. Own files, fonts and the background-removal model: cache first.
 // Everything else (Gemini, Supabase) always goes to the network.
-const CACHE = 'sylvys-closet-v2'
+const CACHE = 'sylvys-closet-v3'
 const CACHEABLE = ['fonts.googleapis.com', 'fonts.gstatic.com', 'staticimgly.com']
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './manifest.webmanifest', './icon-192.png'])))
@@ -21,6 +21,7 @@ self.addEventListener('fetch', (e) => {
     return
   }
   const mine = url.origin === self.location.origin
+  if (mine && url.pathname.includes('/packs/')) return // new clothing packs: always fresh from the network
   if (!mine && !CACHEABLE.some((h) => url.hostname.endsWith(h))) return
   e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((r) => {
     if (r.ok || r.type === 'opaque') { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(req, copy)) }
