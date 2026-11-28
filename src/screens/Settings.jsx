@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useStore } from '../store.jsx'
 import { Sheet, ConfirmButton } from '../ui.jsx'
-import { getGeminiKey, setGeminiKey, testGeminiKey, bgRemovalAvailable } from '../smart.js'
+import { getGeminiKey, setGeminiKey, testGeminiKey, bgRemovalAvailable, getAutoStudio, setAutoStudio } from '../smart.js'
 import { getCloudConfig, setCloudConfig, currentUser, signIn, signUp, signOut, backup, restore } from '../cloud.js'
 
 const when = (iso) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : 'never')
@@ -25,6 +25,7 @@ export default function SettingsSheet({ open, onClose }) {
   }, [open])
 
   const hasKey = !!getGeminiKey()
+  const [autoStudio, setAuto] = useState(getAutoStudio())
   const samples = items.some((i) => i.sample) || outfits.some((o) => o.sample)
   const act = async (fn) => { setBusy(true); setMsg(''); try { await fn() } catch (e) { setMsg(e.message || String(e)) } finally { setBusy(false) } }
 
@@ -52,6 +53,13 @@ export default function SettingsSheet({ open, onClose }) {
             <button className="btn primary" disabled={!key.trim()} onClick={saveKey}>Save Key</button>
           </div>
           {keyMsg && <p className="sheet-note strong">{keyMsg}</p>}
+          {hasKey && (
+            <label className="check-row">
+              <input type="checkbox" checked={autoStudio} onChange={(e) => { setAutoStudio(e.target.checked); setAuto(e.target.checked) }} />
+              Make a product shot for every new photo
+            </label>
+          )}
+          <p className="sheet-note">Product shots: Gemini redraws the piece like a store photo, smoothed and evenly lit. You can always switch back to your original photo. Image generation may need billing turned on for your key.</p>
           <p className="sheet-note">Background removal {bgRemovalAvailable() ? 'runs on your phone. The first photo downloads the cutout tool (about 40 MB) once.' : 'works in the installed app, not in this preview.'}</p>
         </section>
 

@@ -74,7 +74,7 @@ export function Collage({ slots, onSlot, small }) {
       {filled.map((s) => {
         const it = itemById(slots[s.id])
         const l = LAYOUT[s.id]
-        const style = { left: l.left + '%', top: l.top + '%', width: l.width + '%', zIndex: l.z }
+        const style = { left: l.left + '%', top: l.top + '%', width: l.width + '%', height: l.height + '%', zIndex: l.z }
         return onSlot
           ? <button key={s.id} className="layer" style={style} onClick={() => onSlot(s.id)} aria-label={it.name}><img src={it.img} alt="" /></button>
           : <img key={s.id} className="layer" style={style} src={it.img} alt="" />

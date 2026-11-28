@@ -56,13 +56,13 @@ export const SLOTS = [
 
 // Where each slot sits in the collage (percent of the frame).
 export const LAYOUT = {
-  outer: { left: 2, top: 9, width: 56, z: 1 },
-  bottom: { left: 25, top: 40, width: 46, z: 2 },
-  top: { left: 22, top: 5, width: 50, z: 3 },
-  shoes: { left: 48, top: 73, width: 36, z: 4 },
-  bag: { left: 61, top: 33, width: 36, z: 5 },
-  acc1: { left: 64, top: 4, width: 30, z: 6 },
-  acc2: { left: 3, top: 71, width: 28, z: 6 },
+  outer: { left: 2, top: 9, width: 56, height: 58, z: 1 },
+  bottom: { left: 25, top: 40, width: 46, height: 52, z: 2 },
+  top: { left: 22, top: 5, width: 50, height: 40, z: 3 },
+  shoes: { left: 48, top: 73, width: 36, height: 24, z: 4 },
+  bag: { left: 61, top: 33, width: 36, height: 30, z: 5 },
+  acc1: { left: 64, top: 4, width: 30, height: 22, z: 6 },
+  acc2: { left: 3, top: 71, width: 28, height: 24, z: 6 },
 }
 
 export const CAL_COLS = 3 // days per row on the calendar

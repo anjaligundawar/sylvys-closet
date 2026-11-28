@@ -144,3 +144,77 @@ export async function testGeminiKey() {
   }
   return true
 }
+
+// ---------- Gemini product shot ----------
+// Redraws the piece as a clean store-style photo (flat lay or ghost mannequin), then the app cuts it out again.
+const IMAGE_MODEL = 'sc-gemini-image-model'
+export const getImageModel = () => store.get(IMAGE_MODEL) || 'gemini-2.5-flash-image'
+const AUTO_STUDIO = 'sc-auto-studio'
+export const getAutoStudio = () => store.get(AUTO_STUDIO) === 'on'
+export const setAutoStudio = (on) => store.set(AUTO_STUDIO, on ? 'on' : '')
+
+const STUDIO_PROMPT = `Recreate the single main clothing item or accessory in this photo as a professional e-commerce product photo, like on a clothing store website.
+- Keep it exactly the same item: same colours, fabric, print, logos, text, stitching, buttons, cut and length. Do not invent or remove details.
+- Show the whole item, nothing cropped, straight-on front view, laid out neatly and symmetrically, centred, filling most of the frame with a small margin. True-to-life colours.
+- Tops, dresses and jackets: invisible ghost-mannequin style with natural 3D shape, sleeves relaxed. Jeans, pants, shorts and skirts: neat front view, as if on an invisible mannequin. Shoes: three-quarter side view, pair together. Bags and jewellery: clean front view.
+- Smooth out wrinkles and creases, neat shape, even soft studio lighting, soft natural shading.
+- Plain pure white background. No people, no hands, no hangers, no props, no text, no watermark.`
+
+// Flatten any image (even a transparent cutout) onto white as a JPEG for Gemini.
+async function flatJpeg(src, max = 1024) {
+  const img = await loadImage(src)
+  const k = Math.min(1, max / Math.max(img.width, img.height))
+  const c = document.createElement('canvas')
+  c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k))
+  const ctx = c.getContext('2d')
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height)
+  ctx.drawImage(img, 0, 0, c.width, c.height)
+  return c.toDataURL('image/jpeg', 0.9)
+}
+
+async function callImageModel(model, key, mime, b64) {
+  return fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+    body: JSON.stringify({
+      contents: [{ role: 'user', parts: [{ inline_data: { mime_type: mime, data: b64 } }, { text: STUDIO_PROMPT }] }],
+      generationConfig: { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: '3:4' } },
+    }),
+  })
+}
+
+// Returns a trimmed, background-free product shot as a data URL.
+export async function studioShot(src) {
+  const key = getGeminiKey()
+  if (!key) throw new Error('Add your Gemini key in Settings first.')
+  const [meta, b64] = (await flatJpeg(src)).split(',')
+  const mime = meta.slice(5, meta.indexOf(';'))
+  let res = await callImageModel(getImageModel(), key, mime, b64)
+  if (res.status === 400 || res.status === 404) {
+    // Older models don't know imageConfig, or the saved model name is gone: try the plain request.
+    const r2 = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(getImageModel())}:generateContent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ inline_data: { mime_type: mime, data: b64 } }, { text: STUDIO_PROMPT }] }],
+        generationConfig: { responseModalities: ['TEXT', 'IMAGE'] } }),
+    })
+    if (r2.ok || res.status === 404) res = r2
+  }
+  if (!res.ok) {
+    let msg = `Gemini error ${res.status}`
+    try { msg = (await res.json()).error?.message || msg } catch { /* ignore */ }
+    if (res.status === 429 || /quota|billing|limit: 0/i.test(msg)) msg = 'Your Gemini key has no image quota. Product shots need billing turned on for the key in Google AI Studio.'
+    else if (/API key/i.test(msg)) msg = 'Gemini says the key is not valid. Check it in Settings.'
+    throw new Error(msg)
+  }
+  const json = await res.json()
+  const part = json.candidates?.[0]?.content?.parts?.find((p) => p.inlineData || p.inline_data)
+  const data = part && (part.inlineData || part.inline_data)
+  if (!data?.data) throw new Error('Gemini did not send back a picture. Try again.')
+  const blob = await (await fetch(`data:${data.mimeType || data.mime_type || 'image/png'};base64,${data.data}`)).blob()
+  if (bgRemovalAvailable()) {
+    try { return await removeBg(blob) } catch { /* fall through to the white-background version */ }
+  }
+  const url = URL.createObjectURL(blob)
+  try { return toDataURL(canvasFor(await loadImage(url), 700)) } finally { URL.revokeObjectURL(url) }
+}

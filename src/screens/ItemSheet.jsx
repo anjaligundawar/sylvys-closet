@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { CATEGORIES, COLORS, PATTERNS, SEASONS, catById, prettyDate } from '../data.js'
 import { fileToImage } from '../db.js'
-import { removeBg, tagPhoto, photoForTagging, getGeminiKey, bgRemovalAvailable } from '../smart.js'
+import { removeBg, tagPhoto, photoForTagging, getGeminiKey, bgRemovalAvailable, studioShot, getAutoStudio } from '../smart.js'
 import { useStore } from '../store.jsx'
 import { Sheet, ConfirmButton } from '../ui.jsx'
 import { Crops, CatIcon } from '../archive.jsx'
@@ -15,19 +15,20 @@ export default function ItemSheet({ open, item, defaultCat, onClose }) {
   const [f, setF] = useState(BLANK)
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState({}) // { bg, tag }: 'working' | 'done' | error text
-  const [orig, setOrig] = useState('') // original photo, to switch back from the cutout
+  const [vers, setVers] = useState({}) // { original, cutout, studio }: versions of the photo to choose from
   const fileRef = useRef(null)
   const manyRef = useRef(null)
   const { addMany } = useBatch()
 
   useEffect(() => {
     if (!open) return
-    if (item) setF(item)
+    if (item) { setF(item); setVers({ original: item.orig || '', current: item.img }) }
     else {
       const c = catById(defaultCat) || CATEGORIES[0]
       setF({ ...BLANK, cat: c.id, sub: c.subs[0] })
+      setVers({})
     }
-    setStatus({}); setOrig('')
+    setStatus({})
   }, [open, item, defaultCat])
 
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }))
@@ -39,12 +40,14 @@ export default function ItemSheet({ open, item, defaultCat, onClose }) {
     e.target.value = ''
     setBusy(true)
     let original
-    try { original = await fileToImage(file); set('img', original); setOrig(original) } finally { setBusy(false) }
+    try { original = await fileToImage(file); setF((x) => ({ ...x, img: original, orig: original })); setVers({ original }) } finally { setBusy(false) }
+    setStatus({})
     const jobs = []
+    if (getGeminiKey() && getAutoStudio()) jobs.push(makeStudio(original))
     if (bgRemovalAvailable()) {
       setStatus((x) => ({ ...x, bg: 'working' }))
       jobs.push(removeBg(file, (p) => setStatus((x) => ({ ...x, bg: p < 1 ? `Downloading cutout tool ${Math.round(p * 100)}%` : 'working' })))
-        .then((cut) => { setF((x) => (x.img === original ? { ...x, img: cut } : x)); setStatus((x) => ({ ...x, bg: 'done' })) })
+        .then((cut) => { setVers((v) => ({ ...v, cutout: cut })); setF((x) => (x.img === original ? { ...x, img: cut } : x)); setStatus((x) => ({ ...x, bg: 'done' })) })
         .catch((err) => setStatus((x) => ({ ...x, bg: /fetch|network/i.test(err.message || '') ? 'Cutout needs internet the first time' : (err.message || 'Background removal failed') }))))
     }
     if (getGeminiKey()) {
@@ -55,16 +58,30 @@ export default function ItemSheet({ open, item, defaultCat, onClose }) {
     }
     await Promise.all(jobs)
   }
+  // Ask Gemini to redraw the piece as a clean store-style product photo.
+  async function makeStudio(src) {
+    setStatus((x) => ({ ...x, studio: 'working' }))
+    try {
+      const shot = await studioShot(src)
+      setVers((v) => ({ ...v, studio: shot }))
+      setF((x) => ({ ...x, img: shot }))
+      setStatus((x) => ({ ...x, studio: 'done' }))
+    } catch (err) {
+      setStatus((x) => ({ ...x, studio: /fetch|network/i.test(err.message || '') ? 'Product shot needs internet' : (err.message || 'Product shot failed') }))
+    }
+  }
   const label = (v, working, done) => (v === 'working' ? working : v === 'done' ? done : v)
   function save() {
-    const { _cut, ...rest } = f // eslint-disable-line no-unused-vars
-    saveItem({ ...rest, needsReview: false, name: f.name.trim() || `${f.color} ${f.sub}`, sample: f.sample && f.img === item?.img })
+    saveItem({ ...f, orig: f.orig || vers.original || undefined, needsReview: false, name: f.name.trim() || `${f.color} ${f.sub}`, sample: f.sample && f.img === item?.img })
     onClose()
   }
 
   const s = item && stats.itemWorn[item.id]
   const inFits = item ? outfits.filter((o) => Object.values(o.slots).includes(item.id)).length : 0
   const isArt = f.img.startsWith('data:image/svg')
+  const choices = [['current', 'Saved'], ['original', 'Original'], ['cutout', 'Cutout'], ['studio', 'Product shot']]
+    .filter(([k]) => vers[k] && !(k === 'current' && vers.current === vers.original))
+  const studioSrc = vers.original || vers.current || f.img
 
   return (
     <Sheet open={open} onClose={onClose} title={item ? 'Edit Piece' : 'Add Item'} tall>
@@ -83,17 +100,24 @@ export default function ItemSheet({ open, item, defaultCat, onClose }) {
               onChange={(e) => { addMany(e.target.files); e.target.value = ''; onClose() }} />
           </>
         )}
-        {(status.bg || status.tag) ? (
+        {f.img && !isArt && (choices.length > 1 || getGeminiKey()) && (
+          <div className="version-row">
+            {choices.length > 1 && choices.map(([k, name]) => (
+              <button key={k} className={'pill' + (f.img === vers[k] ? ' active' : '')} onClick={() => set('img', vers[k])}>{name}</button>
+            ))}
+            {getGeminiKey() && status.studio !== 'working' && (
+              <button className="pill studio-btn" onClick={() => makeStudio(studioSrc)}>{vers.studio ? '↻ Redo product shot' : '✦ Make product shot'}</button>
+            )}
+          </div>
+        )}
+        {(status.bg || status.tag || status.studio) ? (
           <div className="status-row">
             {status.bg && <span className={'status ' + (status.bg === 'done' ? 'ok' : status.bg === 'working' || status.bg.startsWith('Downloading') ? 'busy' : 'err')}>
               {label(status.bg, 'Removing background…', 'Background removed')}</span>}
             {status.tag && <span className={'status ' + (status.tag === 'done' ? 'ok' : status.tag === 'working' ? 'busy' : 'err')}>
               {label(status.tag, 'Gemini is tagging…', 'Tagged by Gemini')}</span>}
-            {status.bg === 'done' && orig && (
-              <button className="link-btn light" onClick={() => setF((x) => ({ ...x, img: x.img === orig ? (x._cut || x.img) : orig, _cut: x.img === orig ? x._cut : x.img }))}>
-                {f.img === orig ? 'Use cutout' : 'Use original photo'}
-              </button>
-            )}
+            {status.studio && <span className={'status ' + (status.studio === 'done' ? 'ok' : status.studio === 'working' ? 'busy' : 'err')}>
+              {label(status.studio, 'Gemini is making a product shot…', 'Product shot ready')}</span>}
           </div>
         ) : (
           <p className="sheet-note">Tip: one piece per photo on a plain background. The app cuts out the background{getGeminiKey() ? ' and Gemini fills in the details' : ''}{getGeminiKey() ? '' : '. Add your Gemini key in Settings to auto-fill the details'}.</p>
