@@ -7,7 +7,8 @@ import { getCloudConfig, setCloudConfig, currentUser, signIn, signUp, signOut, b
 const when = (iso) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : 'never')
 
 export default function SettingsSheet({ open, onClose }) {
-  const { items, outfits, cal, clearSamples, replaceAll } = useStore()
+  const { items, outfits, cal, clearSamples, replaceAll, saveItem } = useStore()
+  const [packMsg, setPackMsg] = useState('')
   const [key, setKey] = useState('')
   const [keyMsg, setKeyMsg] = useState('')
   const [cfg, setCfg] = useState(getCloudConfig())
@@ -28,6 +29,26 @@ export default function SettingsSheet({ open, onClose }) {
   const [autoStudio, setAuto] = useState(getAutoStudio())
   const samples = items.some((i) => i.sample) || outfits.some((o) => o.sample)
   const act = async (fn) => { setBusy(true); setMsg(''); try { await fn() } catch (e) { setMsg(e.message || String(e)) } finally { setBusy(false) } }
+
+  // Import a pack of ready-made pieces (a .json file with photos and tags).
+  async function importPack(e) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    try {
+      const pack = JSON.parse(await file.text())
+      const list = Array.isArray(pack) ? pack : pack.items
+      if (!Array.isArray(list)) throw new Error('That file is not a closet pack.')
+      let n = 0
+      for (const it of list) {
+        if (!it || typeof it.img !== 'string' || !it.img.startsWith('data:image/')) continue
+        saveItem({ name: '', cat: 'tops', sub: 'tanks', color: 'black', pattern: 'solid', season: 'all year', fav: false,
+          ...it, id: it.id ? 'pk-' + String(it.id).replace(/^pk-/, '') : undefined, sample: false, needsReview: false })
+        n++
+      }
+      setPackMsg(n ? `Added ${n} ${n === 1 ? 'piece' : 'pieces'} to your closet.` : 'No pieces found in that file.')
+    } catch (err) { setPackMsg(err.message?.startsWith('That') ? err.message : 'Could not read that file.') }
+  }
 
   async function saveKey() {
     setGeminiKey(key); setKey('')
@@ -115,6 +136,15 @@ export default function SettingsSheet({ open, onClose }) {
             </>
           )}
           {msg && <p className="sheet-note strong">{msg}</p>}
+        </section>
+
+        <section className="set-card">
+          <h3 className="mini-head">Import pieces</h3>
+          <p className="sheet-note">Add a closet pack (.json) that Claude made for you. Importing the same pack again updates those pieces instead of doubling them.</p>
+          <label className="btn">Choose pack file
+            <input type="file" accept=".json,application/json,text/plain" hidden onChange={importPack} />
+          </label>
+          {packMsg && <p className="sheet-note strong">{packMsg}</p>}
         </section>
 
         <p className="sheet-note">App version {(import.meta.env.VITE_BUILD || 'dev').slice(0, 7)}</p>
