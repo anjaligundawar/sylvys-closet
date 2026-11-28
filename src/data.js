@@ -65,6 +65,8 @@ export const LAYOUT = {
   acc2: { left: 3, top: 71, width: 28, z: 6 },
 }
 
+export const CAL_COLS = 3 // days per row on the calendar
+
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4)
 
 export const todayKey = () => dateKey(new Date())

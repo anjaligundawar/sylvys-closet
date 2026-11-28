@@ -14,7 +14,7 @@ export default function Maker({ editId, onDone }) {
 
   useEffect(() => {
     setSlots(existing ? { ...existing.slots } : {})
-    setName(existing ? existing.name : `Fit ${String(outfits.length + 1).padStart(2, '0')}`)
+    setName(existing ? existing.name : `OUTFIT-${outfits.length + 1}`)
     // only when switching which outfit we edit
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editId])

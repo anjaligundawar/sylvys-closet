@@ -5,15 +5,11 @@ import Closet from './screens/Closet.jsx'
 import Maker from './screens/Maker.jsx'
 import Calendar from './screens/Calendar.jsx'
 import OutfitSheet from './screens/OutfitSheet.jsx'
-import { Home, Outfits, Favorites } from './screens/Lists.jsx'
+import { Outfits, Favorites } from './screens/Lists.jsx'
+import Home from './screens/Home.jsx'
+import { PaperGrain, BottomNav } from './archive.jsx'
+import './archive.css'
 
-const TABS = [
-  ['home', 'Home', 'home'],
-  ['closet', 'Closet', 'closet'],
-  ['fits', 'Fits', 'fits'],
-  ['faves', 'Faves', 'heart'],
-  ['calendar', 'Plan', 'cal'],
-]
 const ROUTES = ['home', 'closet', 'fits', 'faves', 'calendar', 'make']
 const readHash = () => { const h = location.hash.slice(1); return ROUTES.includes(h) ? h : 'home' }
 
@@ -32,7 +28,8 @@ function Splash({ onGo }) {
 function Shell() {
   const { ready, items, outfits, clearSamples } = useStore()
   const [route, setRoute] = useState(readHash)
-  const [splash, setSplash] = useState(() => !sessionStorageGet('seen-splash'))
+  // Splash is off until its new look is approved (Home preview first).
+  const [splash, setSplash] = useState(false)
   const [closetCat, setClosetCat] = useState('all')
   const [editId, setEditId] = useState(null)
   const [fit, setFit] = useState(null) // { id, schedule }
@@ -69,26 +66,20 @@ function Shell() {
   }
 
   return (
-    <div className="app">
-      <main className="main">
-        {route === 'home' && <Home go={go} />}
-        {route === 'closet' && <Closet cat={closetCat} setCat={setClosetCat} onBack={() => nav('home')} />}
-        {route === 'make' && <Maker editId={editId} onDone={() => nav(editId ? 'fits' : 'home')} />}
-        {route === 'fits' && <Outfits go={go} />}
-        {route === 'faves' && <Favorites go={go} />}
-        {route === 'calendar' && <Calendar go={go} />}
-      </main>
-
-      {route !== 'make' && (
-        <nav className="tabbar" aria-label="Main">
-          {TABS.map(([id, label, icon]) => (
-            <button key={id} className={'tab' + (route === id ? ' on' : '')} aria-current={route === id ? 'page' : undefined}
-              onClick={() => (id === 'closet' ? go.closet('all') : nav(id))}>
-              <Icon name={icon} /><span>{label}</span>
-            </button>
-          ))}
-        </nav>
+    <div id="phone-frame">
+    <div id="app-shell">
+      <PaperGrain />
+      {route === 'home' ? <Home go={go} /> : (
+        <div className="legacy-scroll">
+          {route === 'closet' && <Closet cat={closetCat} setCat={setClosetCat} onBack={() => nav('home')} />}
+          {route === 'make' && <Maker editId={editId} onDone={() => nav(editId ? 'fits' : 'home')} />}
+          {route === 'fits' && <Outfits go={go} />}
+          {route === 'faves' && <Favorites go={go} />}
+          {route === 'calendar' && <Calendar go={go} />}
+        </div>
       )}
+
+      {route !== 'make' && <BottomNav route={route} onNav={(id) => nav(id)} />}
 
       {openFit && (
         <OutfitSheet outfit={openFit} startScheduling={fit.schedule} onClose={() => setFit(null)}
@@ -108,6 +99,7 @@ function Shell() {
           {copied && <p className="hint">{copied}</p>}
         </div>
       </Sheet>
+    </div>
     </div>
   )
 }

@@ -124,10 +124,12 @@ function sampleOutfits(its) {
   const mk = (name, fav, slots) => ({ id: uid(), name, fav, sample: true, createdAt: Date.now(),
     slots: Object.fromEntries(Object.entries(slots).map(([k, v]) => [k, f(v)]).filter(([, v]) => v)) })
   const outfits = [
-    mk('Harajuku day', true, { outer: 'Yellow windbreaker', top: 'Oversized star tee', bottom: 'Black jorts', shoes: 'Chunky sneakers', bag: 'Black backpack' }),
-    mk('Night out', false, { outer: 'Leather jacket', top: 'Black lace corset', bottom: 'Plaid mini skirt', shoes: 'Platform boots', bag: 'Pink mini purse', acc1: 'Heart necklace' }),
-    mk('Soft winter', false, { top: 'Cream knit sweater', bottom: 'Baggy blue jeans', shoes: 'Chunky sneakers', acc1: 'Cyan scarf' }),
-    mk('Pink summer', true, { top: 'Pink baby tank', bottom: 'White shorts', shoes: 'Chunky sneakers', bag: 'Pink mini purse', acc1: 'Heart necklace' }),
+    mk('OUTFIT-1', true, { outer: 'Yellow windbreaker', top: 'Oversized star tee', bottom: 'Black jorts', shoes: 'Chunky sneakers', bag: 'Black backpack' }),
+    mk('OUTFIT-2', false, { outer: 'Leather jacket', top: 'Black lace corset', bottom: 'Plaid mini skirt', shoes: 'Platform boots', bag: 'Pink mini purse', acc1: 'Heart necklace' }),
+    mk('OUTFIT-3', false, { top: 'Cream knit sweater', bottom: 'Baggy blue jeans', shoes: 'Chunky sneakers', acc1: 'Cyan scarf' }),
+    mk('OUTFIT-4', true, { top: 'Pink baby tank', bottom: 'White shorts', shoes: 'Chunky sneakers', bag: 'Pink mini purse', acc1: 'Heart necklace' }),
+    mk('OUTFIT-5', false, { top: 'Red long sleeve', bottom: 'Baggy blue jeans', shoes: 'Platform boots', bag: 'Black backpack' }),
+    mk('OUTFIT-6', false, { outer: 'Yellow windbreaker', top: 'Striped button-up', bottom: 'Plaid mini skirt', shoes: 'Chunky sneakers', bag: 'Pink mini purse' }),
   ]
   const d = (n) => { const t = new Date(); t.setDate(t.getDate() + n); return dateKey(t) }
   const calendar = { [d(-6)]: outfits[0].id, [d(-3)]: outfits[1].id, [d(-1)]: outfits[3].id, [d(2)]: outfits[2].id, [d(5)]: outfits[1].id }
