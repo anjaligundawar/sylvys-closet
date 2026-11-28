@@ -58,14 +58,15 @@ export default function SettingsSheet({ open, onClose }) {
           <h3 className="mini-head">Cloud backup</h3>
           {!cfg.url || !cfg.anon ? (
             <>
-              <p className="sheet-note">Connect your free Supabase project. Use the Project URL and the anon public key from Project Settings → API.</p>
+              <p className="sheet-note">Connect your free Supabase project. Use the Project URL and the publishable key (starts with sb_publishable_) from Project Settings → API Keys. Never the secret key.</p>
               <label className="field"><span>Project URL</span>
                 <input value={cfg.url} onChange={(e) => setCfg({ ...cfg, url: e.target.value })} placeholder="https://xxxx.supabase.co" autoCapitalize="off" />
               </label>
-              <label className="field"><span>Anon public key</span>
-                <input value={cfg.anon} onChange={(e) => setCfg({ ...cfg, anon: e.target.value })} placeholder="eyJ…" autoCapitalize="off" />
+              <label className="field"><span>Publishable key</span>
+                <input value={cfg.anon} onChange={(e) => setCfg({ ...cfg, anon: e.target.value })} placeholder="sb_publishable_…" autoCapitalize="off" />
               </label>
-              <button className="btn primary" disabled={!cfg.url.startsWith('https://') || cfg.anon.length < 20}
+              {cfg.anon.startsWith('sb_secret_') && <p className="sheet-note warn">That's the secret key. Use the publishable key instead, the secret one must never go in an app.</p>}
+              <button className="btn primary" disabled={!cfg.url.startsWith('https://') || cfg.anon.length < 20 || cfg.anon.startsWith('sb_secret_')}
                 onClick={() => { setCloudConfig(cfg); setCfg(getCloudConfig()) }}>Connect</button>
             </>
           ) : !user ? (
