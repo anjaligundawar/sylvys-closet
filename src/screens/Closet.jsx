@@ -43,15 +43,24 @@ export default function Closet({ cat, setCat, onBack, startAdding, onAdded }) {
       (!t || [i.name, i.sub, i.color, i.pattern].join(' ').toLowerCase().includes(t))), sort, stats)
   }, [items, cat, sub, q, sort, stats])
 
+  // Scrolling down tucks the filters away and shrinks the logo; back at the top they return.
+  const [compact, setCompact] = useState(false)
+  const onScroll = (e) => {
+    const y = e.currentTarget.scrollTop
+    if (!compact && y > 40) setCompact(true)
+    else if (compact && y <= 2) setCompact(false)
+  }
+
   const badge = (i) => {
     const s = stats.itemWorn[i.id]
     return s?.count ? `${s.count}× worn` : null
   }
 
   return (
-    <div className="page">
+    <div className={'page' + (compact ? ' compact' : '')}>
       <TopHeader kicker="" sub={c ? `THE CLOSET // ${c.name.toUpperCase()}` : 'THE CLOSET // ALL PIECES'}
         right={<span className="head-back"><BackPill onClick={onBack} label="Home" /></span>} />
+      <div className="closet-tools" aria-hidden={compact}>
       <CategoryStrip value={cat} onPick={(id) => { setCat(id); setSub('all') }} onAdd={() => setEdit('new')} />
       {c && c.subs.length > 1 && (
         <div className="sub-strip">
@@ -61,7 +70,8 @@ export default function Closet({ cat, setCat, onBack, startAdding, onAdded }) {
         </div>
       )}
       <SearchBox value={q} onChange={setQ} placeholder="Search pieces..." />
-      <div className="grid-scroll with-sort">
+      </div>
+      <div className="grid-scroll with-sort" onScroll={onScroll}>
         {list.length ? (
           <div className="outfit-grid">
             {list.map((i) => (

@@ -385,3 +385,14 @@ body {
 .version-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .version-row .pill { font-size: 12px; }
 .studio-btn { background: var(--glacier-light); }
+
+/* closet: collapse filters + shrink logo while scrolling */
+.closet-tools { max-height: 260px; opacity: 1; overflow: hidden; flex-shrink: 0; transition: max-height .28s ease, opacity .2s ease; }
+.page.compact .closet-tools { max-height: 0; opacity: 0; pointer-events: none; }
+.top-header .wordmark-wrap, .top-header .editorial-sub { transition: max-width .28s ease, opacity .2s ease, margin .28s ease; }
+.page.compact .top-header { padding-top: 34px; padding-bottom: 6px; align-items: flex-end; }
+@media (max-width: 500px) { .page.compact .top-header { padding-top: max(34px, calc(env(safe-area-inset-top) + 6px)); } }
+.page.compact .top-header .wordmark-wrap { max-width: 180px; }
+.page.compact .top-header .editorial-sub { opacity: 0; height: 0; margin: 0; overflow: hidden; }
+.page.compact .head-back { top: 38px; }
+@media (max-width: 500px) { .page.compact .head-back { top: max(38px, calc(env(safe-area-inset-top) + 12px)); } }
